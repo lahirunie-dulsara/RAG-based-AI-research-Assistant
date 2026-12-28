@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 4 are implemented and verified.
+Phases 1 through 5 are implemented and verified.
 
 ## Phase 2: configuration and model integrations
 
@@ -90,4 +90,15 @@ Run the implemented phase tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing -v
+```
+
+
+## Phase 5: semantic retrieval
+
+`RetrieverService` creates a LangChain `BaseRetriever` around the persistent Chroma vector store. Retrieval accepts an optional list of paper IDs and configurable top-k. An empty paper selection returns no results. Returned LangChain Documents retain original paper/page/chunk metadata and include the Chroma distance for evidence inspection. The retrieval service and vector-store boundary can be extended with hybrid retrieval or reranking later.
+
+Run the local retrieval tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_retrieval -v
 ```
