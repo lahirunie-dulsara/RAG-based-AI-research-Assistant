@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 9 are implemented and verified with local unit tests. QA, summarization, and comparison use mocked model output in tests; a live OpenAI request has not been made.
+Phases 1 through 10 are implemented and verified with local unit tests. QA, summarization, comparison, and disagreement analysis use mocked model output in tests; a live OpenAI request has not been made.
 
 
 ## Phase 2: configuration and model integrations
@@ -115,7 +115,7 @@ Run the local retrieval tests with:
 
 ## Phase 6: LangGraph state and orchestration
 
-The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to dedicated QA, summary, and comparison subgraphs, evidence validation, and response finalization. Disagreement returns an explicit not-implemented status until its later phase. The evidence node only retains citations whose document ID, page, and chunk match source documents, and blocks a response without a matching citation.
+The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to dedicated QA, summary, comparison, and disagreement subgraphs, evidence validation, and response finalization. The evidence node only retains citations whose document ID, page, and chunk match source documents, and blocks a response without a matching citation.
 
 `GraphRuntime` uses LangGraph `SqliteSaver` with a required `thread_id`, so checkpointed conversation histories remain isolated and survive local process restarts. Strict msgpack decoding is enabled for checkpoint data. SQLite is intended for this local portfolio deployment; a multi-process hosted deployment should use a managed checkpointer such as Postgres.
 
@@ -131,7 +131,7 @@ Run graph tests with:
 
 The main graph now routes QA requests into a dedicated LangGraph subgraph. It retrieves only from the selected paper IDs, passes the retrieved passages and a bounded conversation history to a LangChain prompt, and requests a Pydantic `AnswerDraft` through the chat model's structured-output integration. Claims without valid evidence IDs are omitted. Citation labels and their paper title, document ID, page, chunk, and quoted passage are constructed in Python from the actual retrieved Documents, so the model cannot invent citation metadata. If retrieval finds no passages or no claim can be tied to retrieved evidence, the graph returns an explicit insufficient-evidence response. Retrieval and generation errors return safe status messages and are logged without logging passage contents.
 
-The QA workflow is implemented as a LangGraph `StateGraph` subgraph with conditional routing around retrieval. The shared main graph routes comparison requests to its dedicated workflow, while disagreement remains not implemented until Phase 10. SQLite checkpoints and thread IDs continue to provide isolated conversation state. These API choices follow the current LangChain chat model structured output and LangGraph persistence documentation: [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat) and [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence).
+The QA workflow is implemented as a LangGraph `StateGraph` subgraph with conditional routing around retrieval. Comparison and disagreement requests also route to dedicated subgraphs. SQLite checkpoints and thread IDs continue to provide isolated conversation state. These API choices follow the current LangChain chat model structured output and LangGraph persistence documentation: [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat) and [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence).
 
 Run the implemented workflow tests with:
 
@@ -175,4 +175,20 @@ Run all implemented phase tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph tests.test_comparison_graph -v
+```
+
+## Phase 10: disagreement analysis
+
+The main graph routes disagreement requests to a dedicated workflow. It loads and chunks only the selected papers, extracts paper-specific claims and topics from each chunk, then compares the claims in a structured reduction step. Relationships are classified as direct contradiction, different datasets, experimental conditions, methodologies, or metrics, complementary findings, or insufficient evidence. A direct contradiction requires evidence that the claims concern comparable conditions; differing numerical values alone do not qualify.
+
+Every accepted finding must include claims from at least two selected papers. Claim evidence IDs are checked against the source document for each claim, and the explanation and claims are rendered with citations created from original paper, page, and chunk metadata. Invalid or unsupported relationships are omitted. If the available evidence cannot establish a relationship, the workflow returns an explicit insufficient-evidence result. Run disagreement workflow tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_disagreement_graph tests.test_graphs -v
+```
+
+Run all implemented phase tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph tests.test_comparison_graph tests.test_disagreement_graph -v
 ```

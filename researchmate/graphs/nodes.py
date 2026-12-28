@@ -29,6 +29,7 @@ def classify_query_node(state: ResearchState) -> dict[str, object]:
         "retrieved_documents": [],
         "summary_map_outputs": [],
         "comparison_map_outputs": [],
+        "disagreement_map_outputs": [],
         "generated_response": None,
         "citations": [],
         "structured_output": None,

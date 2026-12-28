@@ -28,6 +28,7 @@ def build_main_graph(
     qa_workflow: Any | None = None,
     summary_workflow: Any | None = None,
     comparison_workflow: Any | None = None,
+    disagreement_workflow: Any | None = None,
 ):
     """Build the main graph, using grounded QA and summary subgraphs by default."""
     if qa_workflow is None:
@@ -42,13 +43,17 @@ def build_main_graph(
         from researchmate.graphs.comparison_graph import build_comparison_graph
 
         comparison_workflow = build_comparison_graph()
+    if disagreement_workflow is None:
+        from researchmate.graphs.disagreement_graph import build_disagreement_graph
+
+        disagreement_workflow = build_disagreement_graph()
 
     builder = StateGraph(ResearchState)
     builder.add_node("query_classification", classify_query_node)
     builder.add_node("qa_workflow", qa_workflow)
     builder.add_node("summary_workflow", summary_workflow)
     builder.add_node("comparison_workflow", comparison_workflow)
-    builder.add_node("disagreement_workflow", workflow_not_ready_node)
+    builder.add_node("disagreement_workflow", disagreement_workflow)
     builder.add_node("evidence_validation", evidence_validation_node)
     builder.add_node("response_generation", response_generation_node)
 
@@ -85,6 +90,7 @@ class GraphRuntime:
         qa_workflow: Any | None = None,
         summary_workflow: Any | None = None,
         comparison_workflow: Any | None = None,
+        disagreement_workflow: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.settings.checkpoint_db.parent.mkdir(parents=True, exist_ok=True)
@@ -100,6 +106,7 @@ class GraphRuntime:
                 qa_workflow=qa_workflow,
                 summary_workflow=summary_workflow,
                 comparison_workflow=comparison_workflow,
+                disagreement_workflow=disagreement_workflow,
             )
         except Exception:
             self._checkpointer_context.__exit__(None, None, None)

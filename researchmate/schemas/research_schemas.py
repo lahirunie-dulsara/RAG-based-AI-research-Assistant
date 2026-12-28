@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -112,3 +113,53 @@ class PaperComparison(BaseModel):
 
     dimensions: list[ComparisonDimension] = Field(default_factory=list)
     comparison_notes: list[ComparisonNote] = Field(default_factory=list)
+
+
+class DisagreementMapDraft(BaseModel):
+    """Claims and topic extracted from one bounded paper chunk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    research_topic: str | None = None
+    claims: list[str] = Field(default_factory=list, max_length=8)
+
+
+class DisagreementType(StrEnum):
+    DIRECT_CONTRADICTION = "direct_contradiction"
+    DIFFERENT_DATASETS = "different_datasets"
+    DIFFERENT_EXPERIMENTAL_CONDITIONS = "different_experimental_conditions"
+    DIFFERENT_METHODOLOGIES = "different_methodologies"
+    DIFFERENT_METRICS = "different_metrics"
+    COMPLEMENTARY = "complementary"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class DisagreementClaim(BaseModel):
+    """A paper-specific claim with source references."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=32, max_length=32)
+    claim: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class DisagreementFinding(BaseModel):
+    """A categorized relationship between two or more supported claims."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    relationship: DisagreementType
+    topic: str = Field(min_length=1)
+    claims: list[DisagreementClaim] = Field(min_length=2)
+    explanation: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class DisagreementDraft(BaseModel):
+    """Structured disagreements and complementary relationships."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    research_topic: str | None = None
+    findings: list[DisagreementFinding] = Field(default_factory=list)
