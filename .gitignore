@@ -24,3 +24,5 @@ reports/
 
 data/papers.json
 data/*.tmp
+
+data/checkpoints.sqlite*

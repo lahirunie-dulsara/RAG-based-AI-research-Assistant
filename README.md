@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 5 are implemented and verified.
+Phases 1 through 6 are implemented and verified.
 
 ## Phase 2: configuration and model integrations
 
@@ -101,4 +101,17 @@ Run the local retrieval tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_retrieval -v
+```
+
+
+## Phase 6: LangGraph state and orchestration
+
+The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to QA, summary, comparison, or disagreement nodes, evidence validation, and response finalization. The task branch nodes currently return an explicit not-implemented status; their research behavior is added in Phases 7–10. The evidence node only retains citations whose document ID, page, and chunk match retrieved documents, and blocks a response without a matching citation.
+
+`GraphRuntime` uses LangGraph `SqliteSaver` with a required `thread_id`, so checkpointed conversation histories remain isolated and survive local process restarts. Strict msgpack decoding is enabled for checkpoint data. SQLite is intended for this local portfolio deployment; a multi-process hosted deployment should use a managed checkpointer such as Postgres.
+
+Run graph tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_graphs -v
 ```
