@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 8 are implemented and verified with local unit tests. QA and summarization use mocked model output in tests; a live OpenAI request has not been made.
+Phases 1 through 9 are implemented and verified with local unit tests. QA, summarization, and comparison use mocked model output in tests; a live OpenAI request has not been made.
 
 
 ## Phase 2: configuration and model integrations
@@ -115,7 +115,7 @@ Run the local retrieval tests with:
 
 ## Phase 6: LangGraph state and orchestration
 
-The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to dedicated QA and summary subgraphs, evidence validation, and response finalization. Comparison and disagreement return an explicit not-implemented status until their later phases. The evidence node only retains citations whose document ID, page, and chunk match source documents, and blocks a response without a matching citation.
+The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to dedicated QA, summary, and comparison subgraphs, evidence validation, and response finalization. Disagreement returns an explicit not-implemented status until its later phase. The evidence node only retains citations whose document ID, page, and chunk match source documents, and blocks a response without a matching citation.
 
 `GraphRuntime` uses LangGraph `SqliteSaver` with a required `thread_id`, so checkpointed conversation histories remain isolated and survive local process restarts. Strict msgpack decoding is enabled for checkpoint data. SQLite is intended for this local portfolio deployment; a multi-process hosted deployment should use a managed checkpointer such as Postgres.
 
@@ -131,7 +131,7 @@ Run graph tests with:
 
 The main graph now routes QA requests into a dedicated LangGraph subgraph. It retrieves only from the selected paper IDs, passes the retrieved passages and a bounded conversation history to a LangChain prompt, and requests a Pydantic `AnswerDraft` through the chat model's structured-output integration. Claims without valid evidence IDs are omitted. Citation labels and their paper title, document ID, page, chunk, and quoted passage are constructed in Python from the actual retrieved Documents, so the model cannot invent citation metadata. If retrieval finds no passages or no claim can be tied to retrieved evidence, the graph returns an explicit insufficient-evidence response. Retrieval and generation errors return safe status messages and are logged without logging passage contents.
 
-The QA workflow is implemented as a LangGraph `StateGraph` subgraph with conditional routing around retrieval. The shared main graph still routes comparison and disagreement requests to explicit not-ready nodes; those workflows are delivered in later phases. SQLite checkpoints and thread IDs continue to provide isolated conversation state. These API choices follow the current LangChain chat model structured output and LangGraph persistence documentation: [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat) and [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence).
+The QA workflow is implemented as a LangGraph `StateGraph` subgraph with conditional routing around retrieval. The shared main graph routes comparison requests to its dedicated workflow, while disagreement remains not implemented until Phase 10. SQLite checkpoints and thread IDs continue to provide isolated conversation state. These API choices follow the current LangChain chat model structured output and LangGraph persistence documentation: [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat) and [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence).
 
 Run the implemented workflow tests with:
 
@@ -152,11 +152,27 @@ The main graph routes summary requests to a dedicated LangGraph workflow. It req
 The map-reduce flow avoids passing the complete paper to one prompt. Mapping is performed per configured chunk and reduction sees only the intermediate observations with their evidence IDs. Model calls remain injectable for tests; no live OpenAI request has been made. Run summary workflow tests with:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m unittest tests.test_summary_graph tests.test_graphs -v
+.\.venv\Scripts\python.exe -m unittest tests.test_summary_graph tests.test_graphs -v
 ```
 
 Run all implemented phase tests with:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph -v
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph -v
+```
+
+## Phase 9: cross-paper comparison
+
+The main graph routes comparison requests to a dedicated LangGraph workflow. It requires at least two unique selected paper IDs, loads and chunks only those papers, maps each chunk into concise comparison observations, and reduces the observations into structured per-paper entries for objectives, methods, architectures, datasets, experimental conditions, metrics, findings, results, and limitations. Every reported value must cite valid evidence IDs. Missing or invalidly supported entries are displayed as “Not reported in the available extracted evidence”; they are not converted into negative findings.
+
+Numerical results remain paper-specific. The comparison prompt forbids judging values as better or worse unless the evidence establishes compatible experimental conditions, datasets, and metrics. Evidence-backed comparability notes are separately cited. Run comparison workflow tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_comparison_graph tests.test_graphs -v
+```
+
+Run all implemented phase tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph tests.test_comparison_graph -v
 ```

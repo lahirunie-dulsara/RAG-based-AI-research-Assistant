@@ -21,6 +21,7 @@ class GraphTests(unittest.TestCase):
             checkpointer=InMemorySaver(),
             qa_workflow=workflow_not_ready_node,
             summary_workflow=workflow_not_ready_node,
+            comparison_workflow=workflow_not_ready_node,
         )
         expected = {
             "qa": "The qa workflow is not implemented yet.",
@@ -47,6 +48,7 @@ class GraphTests(unittest.TestCase):
             checkpointer=InMemorySaver(),
             qa_workflow=workflow_not_ready_node,
             summary_workflow=workflow_not_ready_node,
+            comparison_workflow=workflow_not_ready_node,
         )
         result = graph.invoke(
             {"user_query": "Question", "task_type": "made-up"},

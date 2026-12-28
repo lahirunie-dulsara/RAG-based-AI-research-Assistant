@@ -28,6 +28,7 @@ class ResearchState(TypedDict, total=False):
     task_type: TaskType | None
     retrieved_documents: list[Document]
     summary_map_outputs: list[dict[str, Any]]
+    comparison_map_outputs: list[dict[str, Any]]
     conversation_history: Annotated[list[BaseMessage], add_messages]
     generated_response: str | None
     citations: list[Citation]

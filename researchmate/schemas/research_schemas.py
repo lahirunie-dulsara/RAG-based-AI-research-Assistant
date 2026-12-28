@@ -57,3 +57,58 @@ class PaperSummary(BaseModel):
     main_findings: SummaryItem | None = None
     limitations: SummaryItem | None = None
     conclusion: SummaryItem | None = None
+
+
+class ComparisonMapDraft(BaseModel):
+    """Concise observations extracted from one paper's chunk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observations: list[str] = Field(default_factory=list, max_length=8)
+
+
+class ComparisonEntry(BaseModel):
+    """One paper's evidence-backed value for one comparison dimension."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=32, max_length=32)
+    value: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class ComparisonDimension(BaseModel):
+    """Comparison values organized by one research dimension."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Literal[
+        "research_objective",
+        "methodology",
+        "model_architecture",
+        "dataset",
+        "experimental_conditions",
+        "evaluation_metrics",
+        "main_findings",
+        "reported_results",
+        "limitations",
+    ]
+    entries: list[ComparisonEntry] = Field(default_factory=list)
+
+
+class ComparisonNote(BaseModel):
+    """Evidence-backed note about whether reported results are comparable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class PaperComparison(BaseModel):
+    """Structured cross-paper comparison returned by the reducer."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dimensions: list[ComparisonDimension] = Field(default_factory=list)
+    comparison_notes: list[ComparisonNote] = Field(default_factory=list)
