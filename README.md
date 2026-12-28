@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 10 are implemented and verified with local unit tests. QA, summarization, comparison, and disagreement analysis use mocked model output in tests; a live OpenAI request has not been made.
+Phases 1 through 11 are implemented and verified with local tests. Research workflows use mocked model output in tests; a live OpenAI request has not been made.
 
 
 ## Phase 2: configuration and model integrations
@@ -191,4 +191,22 @@ Run all implemented phase tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph tests.test_summary_graph tests.test_comparison_graph tests.test_disagreement_graph -v
+```
+
+## Phase 11: Streamlit interface
+
+The root `app.py` provides a dashboard, multi-PDF upload and document management, research chat, structured summary, cross-paper comparison, disagreement analysis, and settings pages. Upload processing displays progress, duplicate detection, extraction status, and indexing status. The document library supports retrying or refreshing indexing and removing papers with their Chroma chunks. Chat sessions use per-session thread IDs; responses show expandable source passages with paper, page, and chunk information. Comparison and disagreement pages render structured tables alongside cited findings.
+
+The settings page applies model, chunking, retrieval, and optional LangSmith tracing changes to the current Streamlit session. Secret inputs are password fields and are not displayed after entry. Changing chunk configuration does not automatically re-index existing vectors; users can explicitly run index/re-index from document management. OCR remains unavailable for scanned PDFs.
+
+Start the application from the project root with:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run app.py
+```
+
+Run the complete current local test suite, including Streamlit page smoke tests, with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
