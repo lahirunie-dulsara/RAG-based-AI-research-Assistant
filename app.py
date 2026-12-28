@@ -432,7 +432,11 @@ def show_settings() -> None:
             "Retrieval top-k", min_value=1, max_value=50, value=current.retrieval_top_k
         )
         st.subheader("Optional LangSmith tracing")
-        tracing = st.checkbox("Enable LangSmith tracing", value=current.langsmith_tracing)
+        tracing = st.checkbox(
+            "Enable LangSmith tracing",
+            value=current.langsmith_tracing,
+            help="Tracing sends graph/model inputs, which can include retrieved paper passages, to LangSmith.",
+        )
         langsmith_key = st.text_input("Replace LangSmith API key (optional)", type="password", value="")
         langsmith_project = st.text_input("LangSmith project", value=current.langsmith_project)
         submitted = st.form_submit_button("Apply settings", type="primary")

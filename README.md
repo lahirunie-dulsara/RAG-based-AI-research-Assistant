@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 11 are implemented and verified with local tests. Research workflows use mocked model output in tests; a live OpenAI request has not been made.
+Phases 1 through 12 are implemented and verified with local tests. Research workflow and Ragas API paths are tested without live model calls; no OpenAI evaluation requests have been made.
 
 
 ## Phase 2: configuration and model integrations
@@ -210,3 +210,29 @@ Run the complete current local test suite, including Streamlit page smoke tests,
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
+
+## Phase 12: RAG evaluation and optional LangSmith tracing
+
+`researchmate.evaluation.dataset` loads curated JSON arrays or JSONL records. Each case includes `question`, `expected_answer`, `expected_source_documents` (uploaded paper IDs), `expected_relevant_passages`, and optional `candidate_document_ids` to scope retrieval. The evaluator invokes the actual QA graph and saves its answer, retrieved source metadata, retrieval metrics, and errors. Precision@K and Recall@K are computed against the expected source document IDs; passage precision and recall are also reported when exact relevant passages are supplied.
+
+Ragas scoring is opt-in because it performs additional model and embedding calls. The evaluator uses Ragas 0.4 metric collections directly for context precision, context recall, faithfulness, and answer relevancy. It avoids the deprecated top-level `ragas.evaluate` API. For current Ragas usage, see [Ragas RAG evaluation](https://docs.ragas.io/en/stable/getstarted/rag_eval/) and [metric overview](https://docs.ragas.io/en/stable/concepts/metrics/overview/).
+
+Create a JSONL file with one object per line, for example:
+
+```json
+{"question":"What outcome was measured?","expected_answer":"A human-verified answer from the paper.","expected_source_documents":["<uploaded-document-id>"],"expected_relevant_passages":["An exact relevant passage from the paper."],"candidate_document_ids":["<uploaded-document-id>"]}
+```
+
+Replace the placeholders with an uploaded paper ID and manually verified answer and passage. Run evaluation from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m researchmate.evaluation.run_evaluation --dataset path\to\cases.jsonl
+```
+
+To add Ragas scores, pass `--ragas`; this makes additional LLM and embedding API calls:
+
+```powershell
+.\.venv\Scripts\python.exe -m researchmate.evaluation.run_evaluation --dataset path\to\cases.jsonl --ragas --output reports\ragas-results.json
+```
+
+The runner writes JSON details and a sibling CSV summary. Reports under `reports/` are ignored by Git. LangSmith remains opt-in through the Settings page or `.env`; enabling tracing sends graph and model inputs, including retrieved passages, to the configured LangSmith project. Evaluation and Ragas unit tests use no live API calls.
