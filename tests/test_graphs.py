@@ -17,7 +17,11 @@ from researchmate.graphs.routing import route_by_task_type
 
 class GraphTests(unittest.TestCase):
     def test_graph_routes_each_explicit_task_type(self) -> None:
-        graph = build_main_graph(checkpointer=InMemorySaver(), qa_workflow=workflow_not_ready_node)
+        graph = build_main_graph(
+            checkpointer=InMemorySaver(),
+            qa_workflow=workflow_not_ready_node,
+            summary_workflow=workflow_not_ready_node,
+        )
         expected = {
             "qa": "The qa workflow is not implemented yet.",
             "summary": "The summary workflow is not implemented yet.",
@@ -39,7 +43,11 @@ class GraphTests(unittest.TestCase):
     def test_default_and_invalid_task_routing_are_deterministic(self) -> None:
         self.assertEqual(route_by_task_type({"task_type": None}), "qa")
         self.assertEqual(route_by_task_type({"task_type": "invalid"}), "qa")
-        graph = build_main_graph(checkpointer=InMemorySaver(), qa_workflow=workflow_not_ready_node)
+        graph = build_main_graph(
+            checkpointer=InMemorySaver(),
+            qa_workflow=workflow_not_ready_node,
+            summary_workflow=workflow_not_ready_node,
+        )
         result = graph.invoke(
             {"user_query": "Question", "task_type": "made-up"},
             {"configurable": {"thread_id": "invalid-task"}},

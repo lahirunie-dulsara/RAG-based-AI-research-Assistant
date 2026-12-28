@@ -24,3 +24,36 @@ class AnswerDraft(BaseModel):
 
     claims: list[AnswerClaim] = Field(default_factory=list)
     insufficient_evidence: bool = False
+
+
+class SummaryMapDraft(BaseModel):
+    """Short observations extracted from one bounded paper chunk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observations: list[str] = Field(default_factory=list, max_length=8)
+
+
+class SummaryItem(BaseModel):
+    """One structured summary field grounded in mapped evidence chunks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class PaperSummary(BaseModel):
+    """Structured research paper summary; absent fields remain null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    research_objective: SummaryItem | None = None
+    research_problem: SummaryItem | None = None
+    methodology: SummaryItem | None = None
+    dataset: SummaryItem | None = None
+    experimental_setup: SummaryItem | None = None
+    evaluation_metrics: SummaryItem | None = None
+    main_findings: SummaryItem | None = None
+    limitations: SummaryItem | None = None
+    conclusion: SummaryItem | None = None

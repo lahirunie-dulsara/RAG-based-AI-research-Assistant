@@ -27,6 +27,7 @@ def classify_query_node(state: ResearchState) -> dict[str, object]:
         "task_type": task_type,
         "conversation_history": history_update,
         "retrieved_documents": [],
+        "summary_map_outputs": [],
         "generated_response": None,
         "citations": [],
         "structured_output": None,

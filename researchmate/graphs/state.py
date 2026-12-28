@@ -27,6 +27,7 @@ class ResearchState(TypedDict, total=False):
     selected_document_ids: list[str]
     task_type: TaskType | None
     retrieved_documents: list[Document]
+    summary_map_outputs: list[dict[str, Any]]
     conversation_history: Annotated[list[BaseMessage], add_messages]
     generated_response: str | None
     citations: list[Citation]
