@@ -47,3 +47,22 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 ## Current status
 
 This repository is initialized with the application package layout. Runtime behavior will be documented as each phase is implemented and verified.
+
+## Phase 2: configuration and model integrations
+
+The dependency manifest and `.env.example` define the install-time and runtime configuration. Copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and optionally enable LangSmith tracing. Install into a Python 3.11+ virtual environment with:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+The current LangChain documentation marks `PyMuPDFLoader` from `langchain-community` as legacy because that package is sunset. This project uses the maintained LangChain `PyMuPDF4LLMLoader` integration (`langchain-pymupdf4llm`) in the ingestion phase. Review that dependency's AGPL/commercial licensing terms before distributing the application.
+
+`researchmate.config.Settings` validates model names, tracing credentials, chunk parameters, and local storage paths. `researchmate.services.llm_service` centralizes the `ChatOpenAI` and `OpenAIEmbeddings` factories. Constructing either client does not make an API request; invocation does.
+
+Run configuration tests with `python -m unittest tests.test_config`.
+
+Phase 2 is implemented: the current dependency ranges were resolved and installed successfully with Python 3.12, configuration and OpenAI client construction were verified without API calls, and the settings tests pass. No live OpenAI or LangSmith request has been made.
