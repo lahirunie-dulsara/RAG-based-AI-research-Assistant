@@ -8,7 +8,7 @@ from typing import Any
 
 from langchain_core.documents import Document
 from langchain_core.runnables import Runnable
-from langchain_openai import ChatOpenAI
+from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
 
 from researchmate.config import Settings, get_settings
@@ -46,7 +46,7 @@ def build_disagreement_graph(
     settings: Settings | None = None,
     *,
     paper_service: PaperService | None = None,
-    chat_model: ChatOpenAI | None = None,
+    chat_model: BaseChatModel | None = None,
     map_generator: Callable[[dict[str, str]], DisagreementMapDraft] | None = None,
     reduce_generator: Callable[[dict[str, str]], DisagreementDraft] | None = None,
 ):

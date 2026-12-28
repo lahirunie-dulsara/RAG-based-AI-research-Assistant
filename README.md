@@ -28,15 +28,24 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Configure OpenAI
+### 2. Choose a model provider
 
-Copy `.env.example` to `.env` and add your OpenAI API key:
+Copy `.env.example` to `.env`:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set `OPENAI_API_KEY`. The default chat model is `gpt-4.1-mini`; the default embedding model is `text-embedding-3-small`. Both can be changed in `.env` or in the app's Settings page. The key is not committed to Git.
+For hosted OpenAI models, set `MODEL_PROVIDER=openai` and add `OPENAI_API_KEY`.
+
+For local, no-API-billing inference, install [Ollama](https://ollama.com/download), open PowerShell, and download the default models:
+
+```powershell
+ollama pull qwen2.5:3b
+ollama pull nomic-embed-text
+```
+
+Then set `MODEL_PROVIDER=ollama` in `.env` (or choose **Ollama (local)** on the Settings page). Keep `OLLAMA_BASE_URL=http://localhost:11434` when the app and Ollama run on the same computer. The application uses Ollama for both chat and embeddings, so no OpenAI key is needed. Models download to your computer and inference uses its memory and CPU/GPU.
 
 ### 3. Launch Streamlit
 
@@ -57,7 +66,7 @@ Streamlit prints a local URL, usually `http://localhost:8501`. Open that URL in 
 ## First use
 
 1. Open **Upload papers**, choose one or more PDF papers, and click **Process selected PDFs**.
-2. Text-based PDFs are extracted and indexed. Indexing calls the OpenAI embedding API. A scanned or image-only PDF is marked as needing OCR; OCR is not currently built in.
+2. Text-based PDFs are extracted and indexed. The selected provider creates embeddings (locally with Ollama or through OpenAI). A scanned or image-only PDF is marked as needing OCR; OCR is not currently built in.
 3. Open **Research chat**, select one or more processed papers, and ask a question. Expand **Supporting passages** to see the source text and exact page/chunk citation.
 4. Use **Summarize paper** for one selected paper.
 5. Use **Compare papers** or **Disagreement analysis** with at least two selected papers.
@@ -71,7 +80,7 @@ flowchart TD
     Papers --> Loader[LangChain PyMuPDF4LLMLoader]
     Loader --> Splitter[RecursiveCharacterTextSplitter]
     Splitter --> Index[IndexingService]
-    Index --> Embed[OpenAI embeddings]
+    Index --> Embed[OpenAI or local Ollama embeddings]
     Embed --> Chroma[(Persistent Chroma)]
     UI --> Main[Main LangGraph]
     Main --> Router{Task routing}
@@ -81,7 +90,7 @@ flowchart TD
     Router --> Disagree[Disagreement analysis]
     QA --> Retriever[LangChain retriever]
     Retriever --> Chroma
-    QA --> Chat[OpenAI chat model]
+    QA --> Chat[OpenAI or local Ollama chat model]
     Summary --> Chat
     Compare --> Chat
     Disagree --> Chat
@@ -109,9 +118,13 @@ The UI calls application services and graph workflows rather than containing PDF
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | OpenAI access for chat and embeddings | required when invoking a model |
+| `MODEL_PROVIDER` | Select `openai` or `ollama` | `openai` |
+| `OPENAI_API_KEY` | OpenAI access for chat and embeddings | required only for OpenAI |
 | `OPENAI_MODEL` | Chat model used by research workflows | `gpt-4.1-mini` |
 | `OPENAI_EMBEDDING_MODEL` | Embedding model used by Chroma indexing and queries | `text-embedding-3-small` |
+| `OLLAMA_BASE_URL` | Ollama server reachable by the app | `http://localhost:11434` |
+| `OLLAMA_CHAT_MODEL` | Local chat model; pull it with Ollama first | `qwen2.5:3b` |
+| `OLLAMA_EMBEDDING_MODEL` | Local embedding model; pull it with Ollama first | `nomic-embed-text` |
 | `CHUNK_SIZE` | Characters in each page-bounded text chunk | `1200` |
 | `CHUNK_OVERLAP` | Character overlap between chunks on the same page | `180` |
 | `RETRIEVAL_TOP_K` | Number of chunks returned for QA | `5` |
@@ -123,7 +136,7 @@ The UI calls application services and graph workflows rather than containing PDF
 | `LANGSMITH_API_KEY` | LangSmith credential when tracing is enabled | empty |
 | `LANGSMITH_PROJECT` | LangSmith project name | `researchmate-ai` |
 
-The Settings page overrides model, chunk, retrieval, and tracing options for the current Streamlit session. It does not write secrets into `.env`. Changing chunk configuration does not automatically refresh stored vectors; use **Index / re-index** for each paper that should use the new chunk settings.
+The Settings page overrides provider, model, chunk, retrieval, and tracing options for the current Streamlit session. It does not write secrets into `.env`. Changing the embedding provider/model or chunk configuration requires using **Index / re-index** for each paper. Chroma collections are separated by embedding model so incompatible vector dimensions are not mixed.
 
 ## How the research workflows work
 
@@ -131,7 +144,7 @@ The Settings page overrides model, chunk, retrieval, and tracing options for the
 
 When you upload a PDF, `PaperService` hashes its bytes to detect duplicates and gives a new paper a generated document ID. The LangChain `PyMuPDF4LLMLoader` extracts page documents. Each page keeps the paper ID, title, and page number. Empty/corrupted files are reported, and image-only scans are flagged for OCR.
 
-`IndexingService` applies LangChain's `RecursiveCharacterTextSplitter` to each page independently, so a chunk does not cross unrelated page boundaries. Stable chunk IDs include source identity and chunk configuration. The service checks a fingerprint before embedding, skips unchanged papers, and writes vectors and scalar metadata to persistent Chroma. Removing a paper deletes its vectors as well as its PDF and registry entry.
+`IndexingService` applies LangChain's `RecursiveCharacterTextSplitter` to each page independently, so a chunk does not cross unrelated page boundaries. Stable chunk IDs include source identity, chunk configuration, and embedding provider/model. The service checks a fingerprint before embedding, skips unchanged papers, and writes vectors and scalar metadata to persistent Chroma. Removing a paper deletes its vectors as well as its PDF and registry entry.
 
 ### Question answering (RAG)
 
@@ -188,7 +201,7 @@ python -m unittest discover -s tests -v
 
 It covers settings, PDF extraction, metadata, duplicates, chunking/indexing, retrieval and filters, citations, graph routing and persistence, QA/summary/comparison/disagreement workflows, evaluation metrics, and Streamlit page rendering. The Ragas metric construction test uses local objects only; it does not score data or call OpenAI.
 
-Live integration checks are in `tests/test_integration_openai.py`. They are skipped unless **both** a key is configured and the opt-in flag is set. To run them in PowerShell:
+Live OpenAI integration checks are in `tests/test_integration_openai.py`. They are skipped unless **both** a key is configured and the opt-in flag is set. To run them in PowerShell:
 
 ```powershell
 $env:RESEARCHMATE_RUN_INTEGRATION = "true"
@@ -198,9 +211,19 @@ Remove-Item Env:RESEARCHMATE_RUN_INTEGRATION
 
 These checks make real chat and embedding calls and run the structured QA graph; they may incur API charges. Keep the flag unset for ordinary test runs. No API key is printed by the tests.
 
+Local Ollama integration checks are in `tests/test_integration_ollama.py`. After installing and starting Ollama and pulling the configured models, run:
+
+```powershell
+$env:RESEARCHMATE_RUN_OLLAMA_INTEGRATION = "true"
+python -m unittest tests.test_integration_ollama -v
+Remove-Item Env:RESEARCHMATE_RUN_OLLAMA_INTEGRATION
+```
+
+These make real local chat and embedding calls but do not use an OpenAI key or hosted model API. They are skipped by the standard suite.
+
 ## Manual functionality check
 
-After launching the app and configuring an OpenAI key:
+After launching the app and selecting a provider:
 
 1. Upload one selectable-text PDF. Expect an extracted/processed status and an indexed chunk count. Upload the same file again; expect duplicate detection and no second paper entry.
 2. Ask Research chat a question answered directly in that paper. Expect an answer and a supporting passage with the paper title and page. Ask something absent from the paper; expect an insufficient-evidence response.
@@ -209,6 +232,8 @@ After launching the app and configuring an OpenAI key:
 5. Run Disagreement analysis. Expect cited claims from both papers and a relationship category, or an insufficient-evidence result if no relationship is established.
 6. Change retrieval top-k in Settings and ask another question. The selected setting is session-scoped. Remove one test paper from the document library and confirm its record and indexed chunks disappear.
 7. For the evaluation CLI, create a curated JSONL case using the exact document ID and passage, then run the evaluation command. Check the JSON detail and CSV summary under `reports/`. Add `--ragas` only when you want extra judge-model requests.
+
+For an Ollama functionality check, make sure the Ollama desktop app/service is running and both models have been pulled. Select **Ollama (local)** in Settings, apply it, re-index your uploaded paper(s), then run the chat, summary, comparison, or disagreement workflow. You can also test the model endpoint from PowerShell with `ollama run qwen2.5:3b "Say ready"`.
 
 ## Redeploy on Streamlit Community Cloud
 
@@ -224,7 +249,7 @@ The `app.py` file remains the entry point. To publish UI changes from your local
    ```
 
 3. Community Cloud watches the connected GitHub repository and updates after a pushed commit. Code/theme updates normally appear quickly; dependency changes can take longer while packages install. If the old version remains, open **Manage app** and check Cloud logs. Use **Reboot app** to force a fresh build when needed.
-4. Keep credentials out of Git. In the app's Community Cloud settings, add top-level secrets such as `OPENAI_API_KEY`, `OPENAI_MODEL`, and `OPENAI_EMBEDDING_MODEL`. Streamlit exposes top-level secrets as environment variables, which ResearchMate reads through its settings module. `requirements.txt` and `.streamlit/config.toml` should be committed so Cloud installs the dependencies and the readable light theme.
+4. Keep credentials out of Git. For OpenAI, add `MODEL_PROVIDER`, `OPENAI_API_KEY`, `OPENAI_MODEL`, and `OPENAI_EMBEDDING_MODEL` as Community Cloud secrets. A Streamlit Community Cloud app cannot reach `http://localhost:11434` on your personal computer. Ollama mode works when Streamlit and Ollama run on the same machine; for a cloud deployment you would need a separately hosted, network-reachable Ollama server and configure `OLLAMA_BASE_URL` to it. That server may have hosting costs.
 
 The screenshot's **Manage app** control is the Community Cloud app menu. See Streamlit's official [app management guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app), [deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy), and [secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) for current controls and secret entry.
 
@@ -235,7 +260,7 @@ Tracing is disabled by default. Enable it in the Settings page or set `LANGSMITH
 ## Known limitations
 
 - Scanned PDFs are flagged but not OCR-processed; extraction quality depends on selectable text.
-- OpenAI access is required to create embeddings, answer questions, and generate workflow outputs.
+- Ollama mode avoids per-request API billing but requires local disk space and enough system memory; performance depends on your CPU/GPU. It does not provide local inference to a separately hosted Streamlit Community Cloud app.
 - Summary, comparison, and disagreement map each selected paper chunk. Long papers or many selected papers can use many model calls and cost more than QA retrieval.
 - Local SQLite checkpoints and filesystem Chroma are designed for a single-machine portfolio app, not a multi-user hosted service. A hosted deployment should use managed storage/checkpointing and authentication.
 - Ragas scores are model-based estimates and can vary. They supplement, not replace, human review of research claims and citations.

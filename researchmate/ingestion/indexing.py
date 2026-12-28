@@ -14,7 +14,7 @@ from langchain_core.embeddings import Embeddings
 from researchmate.config import Settings, get_settings
 from researchmate.ingestion.chunking import chunk_pages
 from researchmate.ingestion.paper_repository import PaperRepository
-from researchmate.retrieval.vector_store import create_vector_store
+from researchmate.retrieval.vector_store import COLLECTION_NAME, create_vector_store
 from researchmate.schemas.papers import PaperRecord, PaperStatus
 
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ class IndexingService:
             file_hash=paper.file_hash,
             chunk_size=self.settings.chunk_size,
             chunk_overlap=self.settings.chunk_overlap,
+            embedding_identity=self.settings.embedding_identity,
         )
         if not chunking.chunks:
             raise ValueError("The paper has no text chunks to index.")
@@ -132,12 +133,29 @@ class IndexingService:
         )
 
     def delete_paper_chunks(self, document_id: str) -> int:
-        """Delete all Chroma records for a paper without needing an API key."""
+        """Delete this paper's vectors from every provider-specific collection."""
         store = self._get_delete_store()
-        existing = store.get(where={"document_id": document_id}, include=["metadatas"])
-        ids = list(existing.get("ids", []))
-        if ids:
-            store.delete(ids=ids)
+        client = getattr(store, "_client", None)
+        deleted_count = 0
+        if client is not None and hasattr(client, "list_collections"):
+            for listed in client.list_collections():
+                name = listed if isinstance(listed, str) else getattr(listed, "name", "")
+                if not name.startswith(COLLECTION_NAME):
+                    continue
+                collection = client.get_collection(name=name)
+                existing = collection.get(
+                    where={"document_id": document_id}, include=["metadatas"]
+                )
+                ids = list(existing.get("ids", []))
+                if ids:
+                    collection.delete(ids=ids)
+                    deleted_count += len(ids)
+        else:
+            existing = store.get(where={"document_id": document_id}, include=["metadatas"])
+            ids = list(existing.get("ids", []))
+            if ids:
+                store.delete(ids=ids)
+                deleted_count = len(ids)
 
         paper = self.repository.get(document_id)
         if paper is not None and (paper.indexed_chunk_count or paper.index_fingerprint):
@@ -150,7 +168,7 @@ class IndexingService:
                     }
                 )
             )
-        return len(ids)
+        return deleted_count
 
     def count_chunks(self, document_id: str | None = None) -> int:
         store = self._get_delete_store()

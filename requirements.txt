@@ -4,6 +4,7 @@ streamlit>=1.69,<2
 langchain>=1.7.1,<2
 langchain-core>=1.2,<2
 langchain-openai>=1.8.11,<2
+langchain-ollama>=1.0,<2
 langchain-chroma>=1.2,<2
 langchain-text-splitters>=1.2,<2
 langchain-pymupdf4llm>=2.2,<3

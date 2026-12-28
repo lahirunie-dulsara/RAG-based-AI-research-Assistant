@@ -499,17 +499,45 @@ def show_settings() -> None:
     current = active_settings()
     with st.form("researchmate_settings_form"):
         st.markdown("#### Models")
-        model_cols = st.columns(2)
-        model = model_cols[0].text_input("OpenAI chat model", value=current.openai_model)
-        embedding_model = model_cols[1].text_input(
-            "OpenAI embedding model", value=current.openai_embedding_model
+        provider = st.selectbox(
+            "Model provider",
+            options=("openai", "ollama"),
+            index=("openai", "ollama").index(current.model_provider),
+            format_func=lambda value: "OpenAI API (paid usage)" if value == "openai" else "Ollama (local)",
+            help="Ollama runs models on the machine hosting this app and does not use an API key.",
         )
-        api_key = st.text_input(
-            "Replace OpenAI API key (optional)",
-            type="password",
-            value="",
-            help="Leave empty to keep the key already loaded from .env or this session.",
-        )
+        api_key = current.openai_api_key
+        if provider == "openai":
+            model_cols = st.columns(2)
+            model = model_cols[0].text_input("OpenAI chat model", value=current.openai_model)
+            embedding_model = model_cols[1].text_input(
+                "OpenAI embedding model", value=current.openai_embedding_model
+            )
+            api_key = st.text_input(
+                "Replace OpenAI API key (optional)",
+                type="password",
+                value="",
+                help="Leave empty to keep the key already loaded from .env or this session.",
+            ) or current.openai_api_key
+            ollama_chat_model = current.ollama_chat_model
+            ollama_embedding_model = current.ollama_embedding_model
+            ollama_base_url = current.ollama_base_url
+        else:
+            ollama_cols = st.columns(2)
+            ollama_chat_model = ollama_cols[0].text_input(
+                "Ollama chat model", value=current.ollama_chat_model
+            )
+            ollama_embedding_model = ollama_cols[1].text_input(
+                "Ollama embedding model", value=current.ollama_embedding_model
+            )
+            ollama_base_url = st.text_input(
+                "Ollama server URL",
+                value=current.ollama_base_url,
+                help="For a local app, keep http://localhost:11434. A cloud app needs a separately reachable Ollama server.",
+            )
+            model = current.openai_model
+            embedding_model = current.openai_embedding_model
+            st.caption("Download the selected models first with `ollama pull`. No OpenAI API key is used in Ollama mode.")
         st.divider()
         st.markdown("#### Chunking and retrieval")
         chunk_cols = st.columns(3)
@@ -547,7 +575,11 @@ def show_settings() -> None:
                 current,
                 openai_model=model.strip(),
                 openai_embedding_model=embedding_model.strip(),
-                openai_api_key=api_key.strip() or current.openai_api_key,
+                openai_api_key=api_key,
+                model_provider=provider,
+                ollama_base_url=ollama_base_url.strip(),
+                ollama_chat_model=ollama_chat_model.strip(),
+                ollama_embedding_model=ollama_embedding_model.strip(),
                 chunk_size=int(chunk_size),
                 chunk_overlap=int(chunk_overlap),
                 retrieval_top_k=int(top_k),
@@ -557,7 +589,10 @@ def show_settings() -> None:
             )
             st.session_state.researchmate_settings = effective
             st.success("Settings applied for this session.")
-            st.rerun()
+            if effective.embedding_identity != current.embedding_identity:
+                st.warning(
+                    "The embedding model changed. Re-index every paper from Upload papers before searching; existing vectors use a different embedding space."
+                )
         except (ConfigurationError, ValueError) as exc:
             st.error(str(exc))
     st.info(

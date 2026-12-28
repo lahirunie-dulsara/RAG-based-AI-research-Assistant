@@ -13,6 +13,10 @@ class SettingsTests(unittest.TestCase):
             "OPENAI_API_KEY": "test-secret",
             "OPENAI_MODEL": "test-chat-model",
             "OPENAI_EMBEDDING_MODEL": "test-embedding-model",
+            "MODEL_PROVIDER": "ollama",
+            "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
+            "OLLAMA_CHAT_MODEL": "qwen-test",
+            "OLLAMA_EMBEDDING_MODEL": "embed-test",
             "LANGSMITH_TRACING": "true",
             "LANGSMITH_API_KEY": "trace-secret",
             "CHUNK_SIZE": "900",
@@ -26,6 +30,9 @@ class SettingsTests(unittest.TestCase):
 
         self.assertEqual(settings.openai_model, "test-chat-model")
         self.assertEqual(settings.openai_embedding_model, "test-embedding-model")
+        self.assertEqual(settings.model_provider, "ollama")
+        self.assertEqual(settings.ollama_chat_model, "qwen-test")
+        self.assertEqual(settings.embedding_identity, "ollama:embed-test")
         self.assertTrue(settings.langsmith_tracing)
         self.assertEqual(settings.chunk_size, 900)
         self.assertEqual(settings.chunk_overlap, 100)
@@ -47,6 +54,10 @@ class SettingsTests(unittest.TestCase):
         settings = Settings()
         with self.assertRaisesRegex(ConfigurationError, "OPENAI_API_KEY"):
             settings.require_openai_api_key()
+
+    def test_invalid_model_provider_is_rejected(self) -> None:
+        with self.assertRaisesRegex(ConfigurationError, "MODEL_PROVIDER"):
+            Settings(model_provider="unknown")
 
 
 if __name__ == "__main__":

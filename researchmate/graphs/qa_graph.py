@@ -8,7 +8,7 @@ from typing import Any
 
 from langchain_core.documents import Document
 from langchain_core.runnables import Runnable
-from langchain_openai import ChatOpenAI
+from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
 
 from researchmate.config import Settings, get_settings
@@ -29,7 +29,7 @@ def build_qa_graph(
     settings: Settings | None = None,
     *,
     retriever_service: RetrieverService | None = None,
-    chat_model: ChatOpenAI | None = None,
+    chat_model: BaseChatModel | None = None,
     answer_generator: Callable[[dict[str, str]], AnswerDraft] | None = None,
 ):
     """Build QA nodes; real retrieval and model clients are resolved only at invocation."""
@@ -87,6 +87,7 @@ def build_qa_graph(
         prompt_values = {
             "conversation_history": history,
             "question": state.get("user_query", ""),
+            "evidence_ids": ", ".join(evidence_documents),
             "evidence": evidence_text,
         }
 

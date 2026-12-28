@@ -150,6 +150,32 @@ class IndexingTests(unittest.TestCase):
         self.assertEqual(refreshed.indexed_chunk_count, 0)
         self.assertIsNone(refreshed.index_fingerprint)
 
+    def test_deleting_paper_removes_chunks_from_other_embedding_collections(self) -> None:
+        local_settings = self.settings.__class__(
+            model_provider="ollama",
+            ollama_embedding_model="nomic-embed-text",
+            chunk_size=self.settings.chunk_size,
+            chunk_overlap=self.settings.chunk_overlap,
+            uploads_dir=self.settings.uploads_dir,
+            chroma_dir=self.settings.chroma_dir,
+            checkpoint_db=self.settings.checkpoint_db,
+            paper_registry_path=self.settings.paper_registry_path,
+        )
+        local_indexer = IndexingService(
+            local_settings,
+            self.repository,
+            embedding_function=CountingEmbeddings(),
+        )
+        try:
+            self.indexer.index_paper(self.paper, self.pages)
+            local_indexer.index_paper(self.paper, self.pages)
+            deleted = self.indexer.delete_paper_chunks(self.paper.document_id)
+            self.assertGreater(deleted, 0)
+            self.assertEqual(self.indexer.count_chunks(self.paper.document_id), 0)
+            self.assertEqual(local_indexer.count_chunks(self.paper.document_id), 0)
+        finally:
+            local_indexer.close()
+
     def test_paper_service_removal_deletes_vectors_and_source_file(self) -> None:
         upload_path = self.settings.uploads_dir / f"{self.paper.document_id}.pdf"
         upload_path.parent.mkdir(parents=True, exist_ok=True)

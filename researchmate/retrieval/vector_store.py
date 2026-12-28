@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 from langchain_core.embeddings import Embeddings
 from langchain_chroma import Chroma
 
@@ -9,6 +11,12 @@ from researchmate.config import Settings, get_settings
 from researchmate.retrieval.embeddings import get_embeddings
 
 COLLECTION_NAME = "researchmate_papers"
+
+
+def collection_name_for(settings: Settings) -> str:
+    """Use a separate Chroma collection per embedding space/dimension."""
+    suffix = hashlib.sha256(settings.embedding_identity.encode("utf-8")).hexdigest()[:12]
+    return f"{COLLECTION_NAME}_{suffix}"
 
 
 def create_vector_store(
@@ -23,7 +31,7 @@ def create_vector_store(
     if with_embeddings and embeddings is None:
         embeddings = get_embeddings(resolved)
     return Chroma(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection_name_for(resolved),
         embedding_function=embeddings,
         persist_directory=str(resolved.chroma_dir),
     )

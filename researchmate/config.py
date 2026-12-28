@@ -50,6 +50,10 @@ class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = "gpt-4.1-mini"
     openai_embedding_model: str = "text-embedding-3-small"
+    model_provider: str = "openai"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_chat_model: str = "qwen2.5:3b"
+    ollama_embedding_model: str = "nomic-embed-text"
     langsmith_tracing: bool = False
     langsmith_api_key: str | None = field(default=None, repr=False)
     langsmith_project: str = "researchmate-ai"
@@ -62,6 +66,14 @@ class Settings:
     paper_registry_path: Path = PROJECT_ROOT / "data" / "papers.json"
 
     def __post_init__(self) -> None:
+        if self.model_provider not in {"openai", "ollama"}:
+            raise ConfigurationError("MODEL_PROVIDER must be 'openai' or 'ollama'.")
+        if not self.ollama_base_url.strip():
+            raise ConfigurationError("OLLAMA_BASE_URL cannot be empty.")
+        if not self.ollama_chat_model.strip():
+            raise ConfigurationError("OLLAMA_CHAT_MODEL cannot be empty.")
+        if not self.ollama_embedding_model.strip():
+            raise ConfigurationError("OLLAMA_EMBEDDING_MODEL cannot be empty.")
         if not self.openai_model.strip():
             raise ConfigurationError("OPENAI_MODEL cannot be empty.")
         if not self.openai_embedding_model.strip():
@@ -87,6 +99,12 @@ class Settings:
             openai_embedding_model=os.getenv(
                 "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"
             ).strip(),
+            model_provider=os.getenv("MODEL_PROVIDER", "openai").strip().lower(),
+            ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").strip(),
+            ollama_chat_model=os.getenv("OLLAMA_CHAT_MODEL", "qwen2.5:3b").strip(),
+            ollama_embedding_model=os.getenv(
+                "OLLAMA_EMBEDDING_MODEL", "nomic-embed-text"
+            ).strip(),
             langsmith_tracing=_read_bool("LANGSMITH_TRACING", False),
             langsmith_api_key=os.getenv("LANGSMITH_API_KEY") or None,
             langsmith_project=os.getenv("LANGSMITH_PROJECT", "researchmate-ai").strip(),
@@ -106,6 +124,13 @@ class Settings:
                 "OPENAI_API_KEY is not configured. Add it to your environment or .env file."
             )
         return self.openai_api_key
+
+    @property
+    def embedding_identity(self) -> str:
+        """Identify the embedding space so indexes cannot be reused across models."""
+        if self.model_provider == "ollama":
+            return f"ollama:{self.ollama_embedding_model}"
+        return f"openai:{self.openai_embedding_model}"
 
 
 @lru_cache(maxsize=1)

@@ -25,6 +25,7 @@ def chunk_pages(
     file_hash: str,
     chunk_size: int,
     chunk_overlap: int,
+    embedding_identity: str = "",
 ) -> ChunkingResult:
     """Split each source page independently, preserving page metadata."""
     splitter = RecursiveCharacterTextSplitter(
@@ -33,7 +34,7 @@ def chunk_pages(
         add_start_index=True,
     )
     fingerprint_material = (
-        f"{file_hash}:recursive-character-v1:{chunk_size}:{chunk_overlap}"
+        f"{file_hash}:recursive-character-v1:{chunk_size}:{chunk_overlap}:{embedding_identity}"
     )
     fingerprint = hashlib.sha256(fingerprint_material.encode("utf-8")).hexdigest()
     chunks: list[Document] = []
