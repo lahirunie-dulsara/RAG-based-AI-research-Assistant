@@ -19,6 +19,7 @@ class SettingsTests(unittest.TestCase):
             "CHUNK_OVERLAP": "100",
             "RETRIEVAL_TOP_K": "8",
             "UPLOADS_DIR": "tmp/papers",
+            "PAPER_REGISTRY_PATH": "tmp/registry.json",
         }
         with patch.dict(os.environ, env, clear=True):
             settings = Settings.from_env(env_file=None)
@@ -30,6 +31,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.chunk_overlap, 100)
         self.assertEqual(settings.retrieval_top_k, 8)
         self.assertTrue(settings.uploads_dir.is_absolute())
+        self.assertEqual(settings.paper_registry_path.name, "registry.json")
         self.assertNotIn("test-secret", repr(settings))
         self.assertNotIn("trace-secret", repr(settings))
 

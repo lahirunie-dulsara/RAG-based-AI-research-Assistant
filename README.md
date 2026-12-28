@@ -66,3 +66,15 @@ The current LangChain documentation marks `PyMuPDFLoader` from `langchain-commun
 Run configuration tests with `python -m unittest tests.test_config`.
 
 Phase 2 is implemented: the current dependency ranges were resolved and installed successfully with Python 3.12, configuration and OpenAI client construction were verified without API calls, and the settings tests pass. No live OpenAI or LangSmith request has been made.
+
+## Phase 3: PDF ingestion and paper management
+
+PDF uploads are extracted one page at a time with LangChain's `PyMuPDF4LLMLoader`. Page metadata is normalized to one-based page numbers and carries the paper ID, title, original filename, and page ID. Upload bytes are SHA-256 hashed for duplicate detection and saved under generated IDs. A small atomic JSON registry stores paper metadata and processing status without storing extracted page text.
+
+The ingestion service reports processed, empty, failed, and OCR-required papers. Image-only PDFs are flagged for OCR; OCR itself is not enabled. A paper can be removed from the registry and local upload storage. Indexed-chunk deletion will be connected when Chroma indexing is implemented in Phase 4.
+
+Run ingestion and configuration tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion -v
+```

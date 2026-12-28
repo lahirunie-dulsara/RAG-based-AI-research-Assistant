@@ -21,3 +21,6 @@ data/chroma_db/*
 # Generated outputs
 *.log
 reports/
+
+data/papers.json
+data/*.tmp

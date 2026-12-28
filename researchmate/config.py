@@ -59,6 +59,7 @@ class Settings:
     uploads_dir: Path = PROJECT_ROOT / "data" / "uploads"
     chroma_dir: Path = PROJECT_ROOT / "data" / "chroma_db"
     checkpoint_db: Path = PROJECT_ROOT / "data" / "checkpoints.sqlite"
+    paper_registry_path: Path = PROJECT_ROOT / "data" / "papers.json"
 
     def __post_init__(self) -> None:
         if not self.openai_model.strip():
@@ -95,6 +96,7 @@ class Settings:
             uploads_dir=_project_path("UPLOADS_DIR", "data/uploads"),
             chroma_dir=_project_path("CHROMA_DIR", "data/chroma_db"),
             checkpoint_db=_project_path("CHECKPOINT_DB", "data/checkpoints.sqlite"),
+            paper_registry_path=_project_path("PAPER_REGISTRY_PATH", "data/papers.json"),
         )
 
     def require_openai_api_key(self) -> str:
