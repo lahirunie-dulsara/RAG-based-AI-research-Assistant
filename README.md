@@ -46,7 +46,7 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-This repository is initialized with the application package layout. Runtime behavior will be documented as each phase is implemented and verified.
+Phases 1 through 4 are implemented and verified.
 
 ## Phase 2: configuration and model integrations
 
@@ -77,4 +77,17 @@ Run ingestion and configuration tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion -v
+```
+
+
+## Phase 4: chunking and Chroma indexing
+
+Each extracted page is split independently with LangChain `RecursiveCharacterTextSplitter`, using `CHUNK_SIZE` and `CHUNK_OVERLAP`. Chunk metadata retains paper ID, title, page number, and source page ID. Stable chunk IDs and an index fingerprint allow the indexer to skip unchanged papers before embedding. Chroma is accessed through `langchain-chroma` and persists under `CHROMA_DIR`.
+
+Paper removal deletes matching Chroma IDs before deleting the local PDF and registry record. Unit tests use deterministic local embeddings; no OpenAI API call is made by the indexing tests.
+
+Run the implemented phase tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing -v
 ```

@@ -31,5 +31,7 @@ class PaperRecord(BaseModel):
     text_page_count: int = Field(default=0, ge=0)
     text_char_count: int = Field(default=0, ge=0)
     ocr_required_pages: list[int] = Field(default_factory=list)
-    chunk_count: int = Field(default=0, ge=0)
+    indexed_chunk_count: int = Field(default=0, ge=0)
+    index_fingerprint: str | None = None
+    indexed_at: datetime | None = None
     error: str | None = None

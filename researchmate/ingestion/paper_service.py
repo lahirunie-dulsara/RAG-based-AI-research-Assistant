@@ -15,11 +15,7 @@ from langchain_core.documents import Document
 
 from researchmate.config import Settings, get_settings
 from researchmate.ingestion.paper_repository import PaperRepository
-from researchmate.ingestion.pdf_loader import (
-    PdfProcessingError,
-    inspect_pdf_pages,
-    load_pdf_pages,
-)
+from researchmate.ingestion.pdf_loader import inspect_pdf_pages, load_pdf_pages
 from researchmate.schemas.papers import PaperRecord, PaperStatus
 
 logger = logging.getLogger(__name__)
@@ -87,9 +83,7 @@ class PaperService:
 
             if text_char_count == 0 and image_only_pages:
                 status = PaperStatus.NEEDS_OCR
-                message = (
-                    "No selectable text was extracted. This appears to be a scanned PDF and needs OCR."
-                )
+                message = "No selectable text was extracted. This appears to be a scanned PDF and needs OCR."
             elif text_char_count == 0:
                 status = PaperStatus.EMPTY
                 message = "The PDF contains no extractable text."
@@ -109,7 +103,6 @@ class PaperService:
                     "ocr_required_pages": image_only_pages,
                 }
             )
-            # Keep the same title in the extracted page metadata and registry.
             for page in pages:
                 page.metadata["paper_title"] = record.paper_title
             self.repository.upsert(record)
@@ -125,10 +118,25 @@ class PaperService:
             self.repository.upsert(failed)
             return IngestionOutcome(record=failed, message=failed.error or "PDF processing failed.")
 
-    def list_papers(self) -> list[PaperRecord]:
-        return sorted(
-            self.repository.list_all(), key=lambda paper: paper.created_at, reverse=True
+    def load_pages(self, document_id: str) -> list[Document]:
+        """Reload page documents for indexing after an application restart."""
+        record = self.repository.get(document_id)
+        if record is None:
+            raise ValueError("The requested paper is not registered.")
+        if record.status != PaperStatus.PROCESSED:
+            raise ValueError("Only successfully extracted papers can be indexed.")
+        stored_path = (self.uploads_dir / f"{document_id}.pdf").resolve()
+        if not stored_path.is_relative_to(self.uploads_dir.resolve()) or not stored_path.is_file():
+            raise FileNotFoundError("The stored PDF for this paper is not available.")
+        return load_pdf_pages(
+            stored_path,
+            document_id=record.document_id,
+            paper_title=record.paper_title,
+            original_filename=record.original_filename,
         )
+
+    def list_papers(self) -> list[PaperRecord]:
+        return sorted(self.repository.list_all(), key=lambda paper: paper.created_at, reverse=True)
 
     def remove_paper(self, document_id: str) -> bool:
         if not re.fullmatch(r"[a-f0-9]{32}", document_id):
@@ -136,6 +144,14 @@ class PaperService:
         record = self.repository.get(document_id)
         if record is None:
             return False
+
+        from researchmate.ingestion.indexing import IndexingService
+
+        indexer = IndexingService(self.settings, self.repository)
+        try:
+            indexer.delete_paper_chunks(document_id)
+        finally:
+            indexer.close()
 
         stored_path = (self.uploads_dir / f"{document_id}.pdf").resolve()
         if not stored_path.is_relative_to(self.uploads_dir.resolve()):
@@ -178,5 +194,3 @@ def _title_from_pages(pages: list[Document], filename: str) -> str:
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip()
     return Path(filename).stem
-
-
