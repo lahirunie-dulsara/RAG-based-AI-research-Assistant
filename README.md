@@ -17,16 +17,16 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Planned project layout
 
-- `app.py` — Streamlit entry point and UI composition.
-- `researchmate/config.py` — environment-backed settings.
-- `researchmate/ingestion/` — PDF loading, chunking, indexing, and paper lifecycle.
-- `researchmate/retrieval/` — embeddings, Chroma access, retrievers, and evidence conversion.
-- `researchmate/graphs/` — shared state, routing, nodes, and task workflows.
-- `researchmate/services/` — application services and citation construction.
-- `researchmate/prompts/` and `researchmate/schemas/` — prompts and validated structured outputs.
-- `researchmate/evaluation/` — evaluation dataset, metrics, and Ragas integration.
-- `tests/` — unit tests and credential-gated integration tests.
-- `data/uploads/` and `data/chroma_db/` — local runtime data, excluded from version control.
+- `app.py` â€” Streamlit entry point and UI composition.
+- `researchmate/config.py` â€” environment-backed settings.
+- `researchmate/ingestion/` â€” PDF loading, chunking, indexing, and paper lifecycle.
+- `researchmate/retrieval/` â€” embeddings, Chroma access, retrievers, and evidence conversion.
+- `researchmate/graphs/` â€” shared state, routing, nodes, and task workflows.
+- `researchmate/services/` â€” application services and citation construction.
+- `researchmate/prompts/` and `researchmate/schemas/` â€” prompts and validated structured outputs.
+- `researchmate/evaluation/` â€” evaluation dataset, metrics, and Ragas integration.
+- `tests/` â€” unit tests and credential-gated integration tests.
+- `data/uploads/` and `data/chroma_db/` â€” local runtime data, excluded from version control.
 
 ## Delivery phases
 
@@ -46,7 +46,8 @@ Ingestion will preserve paper ID, title, source page, and chunk ID. Retrieval wi
 
 ## Current status
 
-Phases 1 through 6 are implemented and verified.
+Phases 1 through 7 are implemented and verified with local unit tests. QA uses mocked model output in tests; a live OpenAI request has not been made.
+
 
 ## Phase 2: configuration and model integrations
 
@@ -65,7 +66,9 @@ The current LangChain documentation marks `PyMuPDFLoader` from `langchain-commun
 
 Run configuration tests with `python -m unittest tests.test_config`.
 
+
 Phase 2 is implemented: the current dependency ranges were resolved and installed successfully with Python 3.12, configuration and OpenAI client construction were verified without API calls, and the settings tests pass. No live OpenAI or LangSmith request has been made.
+
 
 ## Phase 3: PDF ingestion and paper management
 
@@ -78,6 +81,8 @@ Run ingestion and configuration tests with:
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion -v
 ```
+
+
 
 
 ## Phase 4: chunking and Chroma indexing
@@ -93,6 +98,8 @@ Run the implemented phase tests with:
 ```
 
 
+
+
 ## Phase 5: semantic retrieval
 
 `RetrieverService` creates a LangChain `BaseRetriever` around the persistent Chroma vector store. Retrieval accepts an optional list of paper IDs and configurable top-k. An empty paper selection returns no results. Returned LangChain Documents retain original paper/page/chunk metadata and include the Chroma distance for evidence inspection. The retrieval service and vector-store boundary can be extended with hybrid retrieval or reranking later.
@@ -104,9 +111,11 @@ Run the local retrieval tests with:
 ```
 
 
+
+
 ## Phase 6: LangGraph state and orchestration
 
-The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to QA, summary, comparison, or disagreement nodes, evidence validation, and response finalization. The task branch nodes currently return an explicit not-implemented status; their research behavior is added in Phases 7–10. The evidence node only retains citations whose document ID, page, and chunk match retrieved documents, and blocks a response without a matching citation.
+The main graph uses a typed `ResearchState`, a deterministic task selector, conditional routing to QA, summary, comparison, or disagreement nodes, evidence validation, and response finalization. The task branch nodes currently return an explicit not-implemented status; their research behavior is added in Phases 7â€“10. The evidence node only retains citations whose document ID, page, and chunk match retrieved documents, and blocks a response without a matching citation.
 
 `GraphRuntime` uses LangGraph `SqliteSaver` with a required `thread_id`, so checkpointed conversation histories remain isolated and survive local process restarts. Strict msgpack decoding is enabled for checkpoint data. SQLite is intended for this local portfolio deployment; a multi-process hosted deployment should use a managed checkpointer such as Postgres.
 
@@ -114,4 +123,24 @@ Run graph tests with:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.test_graphs -v
+```
+
+
+
+## Phase 7: grounded research question answering
+
+The main graph now routes QA requests into a dedicated LangGraph subgraph. It retrieves only from the selected paper IDs, passes the retrieved passages and a bounded conversation history to a LangChain prompt, and requests a Pydantic `AnswerDraft` through the chat model's structured-output integration. Claims without valid evidence IDs are omitted. Citation labels and their paper title, document ID, page, chunk, and quoted passage are constructed in Python from the actual retrieved Documents, so the model cannot invent citation metadata. If retrieval finds no passages or no claim can be tied to retrieved evidence, the graph returns an explicit insufficient-evidence response. Retrieval and generation errors return safe status messages and are logged without logging passage contents.
+
+The QA workflow is implemented as a LangGraph `StateGraph` subgraph with conditional routing around retrieval. The shared main graph still routes summary, comparison, and disagreement requests to explicit not-ready nodes; those workflows are delivered in later phases. SQLite checkpoints and thread IDs continue to provide isolated conversation state. These API choices follow the current LangChain chat model structured output and LangGraph persistence documentation: [chat model integrations](https://docs.langchain.com/oss/python/integrations/chat) and [LangGraph persistence](https://docs.langchain.com/oss/python/langgraph/persistence).
+
+Run the implemented workflow tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_qa_graph tests.test_graphs -v
+```
+
+Run all implemented phase tests with:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest tests.test_config tests.test_ingestion tests.test_indexing tests.test_retrieval tests.test_graphs tests.test_qa_graph -v
 ```

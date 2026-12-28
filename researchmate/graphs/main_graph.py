@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -22,11 +22,20 @@ from researchmate.graphs.routing import route_by_task_type
 from researchmate.graphs.state import ResearchState
 
 
-def build_main_graph(checkpointer: BaseCheckpointSaver | None = None):
-    """Build the explicit classify, route, validate, and finalize graph."""
+def build_main_graph(
+    checkpointer: BaseCheckpointSaver | None = None,
+    *,
+    qa_workflow: Any | None = None,
+):
+    """Build the main graph, using the grounded QA subgraph by default."""
+    if qa_workflow is None:
+        from researchmate.graphs.qa_graph import build_qa_graph
+
+        qa_workflow = build_qa_graph()
+
     builder = StateGraph(ResearchState)
     builder.add_node("query_classification", classify_query_node)
-    builder.add_node("qa_workflow", workflow_not_ready_node)
+    builder.add_node("qa_workflow", qa_workflow)
     builder.add_node("summary_workflow", workflow_not_ready_node)
     builder.add_node("comparison_workflow", workflow_not_ready_node)
     builder.add_node("disagreement_workflow", workflow_not_ready_node)
@@ -59,11 +68,14 @@ def build_main_graph(checkpointer: BaseCheckpointSaver | None = None):
 class GraphRuntime:
     """Own a SQLite checkpointer and require an isolated LangGraph thread ID."""
 
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        qa_workflow: Any | None = None,
+    ) -> None:
         self.settings = settings or get_settings()
         self.settings.checkpoint_db.parent.mkdir(parents=True, exist_ok=True)
-        # Checkpoints can contain uploaded-document metadata and conversation state.
-        # Strict msgpack decoding restricts which serialized Python types are accepted.
         os.environ["LANGGRAPH_STRICT_MSGPACK"] = "true"
         self._checkpointer_context = SqliteSaver.from_conn_string(
             str(self.settings.checkpoint_db)
@@ -71,7 +83,10 @@ class GraphRuntime:
         self.checkpointer = self._checkpointer_context.__enter__()
         try:
             self.checkpointer.setup()
-            self.graph = build_main_graph(checkpointer=self.checkpointer)
+            self.graph = build_main_graph(
+                checkpointer=self.checkpointer,
+                qa_workflow=qa_workflow,
+            )
         except Exception:
             self._checkpointer_context.__exit__(None, None, None)
             raise
@@ -80,7 +95,7 @@ class GraphRuntime:
     def invoke(self, state: ResearchState, *, thread_id: str) -> ResearchState:
         if self._closed:
             raise RuntimeError("The graph runtime is closed.")
-        if not thread_id.strip():
+        if not isinstance(thread_id, str) or not thread_id.strip():
             raise ValueError("A non-empty thread_id is required for conversation isolation.")
         return self.graph.invoke(
             state,

@@ -11,13 +11,13 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from researchmate.config import Settings
 from researchmate.graphs.main_graph import GraphRuntime, build_main_graph
-from researchmate.graphs.nodes import evidence_validation_node
+from researchmate.graphs.nodes import evidence_validation_node, workflow_not_ready_node
 from researchmate.graphs.routing import route_by_task_type
 
 
 class GraphTests(unittest.TestCase):
     def test_graph_routes_each_explicit_task_type(self) -> None:
-        graph = build_main_graph(checkpointer=InMemorySaver())
+        graph = build_main_graph(checkpointer=InMemorySaver(), qa_workflow=workflow_not_ready_node)
         expected = {
             "qa": "The qa workflow is not implemented yet.",
             "summary": "The summary workflow is not implemented yet.",
@@ -39,7 +39,7 @@ class GraphTests(unittest.TestCase):
     def test_default_and_invalid_task_routing_are_deterministic(self) -> None:
         self.assertEqual(route_by_task_type({"task_type": None}), "qa")
         self.assertEqual(route_by_task_type({"task_type": "invalid"}), "qa")
-        graph = build_main_graph(checkpointer=InMemorySaver())
+        graph = build_main_graph(checkpointer=InMemorySaver(), qa_workflow=workflow_not_ready_node)
         result = graph.invoke(
             {"user_query": "Question", "task_type": "made-up"},
             {"configurable": {"thread_id": "invalid-task"}},
@@ -80,14 +80,14 @@ class GraphTests(unittest.TestCase):
                 checkpoint_db=Path(folder) / "checkpoints.sqlite",
                 paper_registry_path=Path(folder) / "papers.json",
             )
-            with GraphRuntime(settings) as runtime:
+            with GraphRuntime(settings, qa_workflow=workflow_not_ready_node) as runtime:
                 first = runtime.invoke(
                     {"user_query": "First question", "task_type": "qa"},
                     thread_id="session-a",
                 )
                 self.assertEqual(len(first["conversation_history"]), 1)
 
-            with GraphRuntime(settings) as restarted_runtime:
+            with GraphRuntime(settings, qa_workflow=workflow_not_ready_node) as restarted_runtime:
                 second = restarted_runtime.invoke(
                     {"user_query": "Follow-up", "task_type": "qa"},
                     thread_id="session-a",
@@ -107,7 +107,7 @@ class GraphTests(unittest.TestCase):
     def test_runtime_requires_nonempty_thread_id(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             settings = Settings(checkpoint_db=Path(folder) / "checkpoints.sqlite")
-            with GraphRuntime(settings) as runtime:
+            with GraphRuntime(settings, qa_workflow=workflow_not_ready_node) as runtime:
                 with self.assertRaisesRegex(ValueError, "thread_id"):
                     runtime.invoke({"user_query": "Question"}, thread_id=" ")
 

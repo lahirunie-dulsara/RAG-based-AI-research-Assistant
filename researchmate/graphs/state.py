@@ -12,6 +12,7 @@ TaskType = Literal["qa", "summary", "comparison", "disagreement"]
 
 
 class Citation(TypedDict, total=False):
+    citation_id: str
     document_id: str
     paper_title: str
     page_number: int

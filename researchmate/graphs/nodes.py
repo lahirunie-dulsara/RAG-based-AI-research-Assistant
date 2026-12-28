@@ -15,14 +15,14 @@ def classify_query_node(state: ResearchState) -> dict[str, object]:
     errors: list[str] = []
     if requested is None:
         task_type: TaskType = "qa"
-    elif requested in ALLOWED_TASK_TYPES:
+    elif isinstance(requested, str) and requested in ALLOWED_TASK_TYPES:
         task_type = requested  # type: ignore[assignment]
     else:
         task_type = "qa"
         errors.append(f"Unsupported task type: {requested!s}.")
 
     query = state.get("user_query", "")
-    history_update = [HumanMessage(content=query)] if query.strip() else []
+    history_update = [HumanMessage(content=query)] if isinstance(query, str) and query.strip() else []
     return {
         "task_type": task_type,
         "conversation_history": history_update,
@@ -53,14 +53,17 @@ def evidence_validation_node(state: ResearchState) -> dict[str, object]:
     documents = state.get("retrieved_documents", [])
     citations = state.get("citations", [])
     response = state.get("generated_response")
-    valid_sources = {
-        (
-            str(document.metadata.get("document_id", "")),
-            int(document.metadata.get("page_number", -1)),
-            str(document.metadata.get("chunk_id", "")),
-        )
-        for document in documents
-    }
+    valid_sources: set[tuple[str, int, str]] = set()
+    for document in documents:
+        try:
+            document_id = str(document.metadata["document_id"])
+            page_number = int(document.metadata["page_number"])
+            chunk_id = str(document.metadata["chunk_id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if document_id and chunk_id:
+            valid_sources.add((document_id, page_number, chunk_id))
+
     validated: list[Citation] = []
     for citation in citations:
         try:
@@ -75,7 +78,11 @@ def evidence_validation_node(state: ResearchState) -> dict[str, object]:
             validated.append(citation)
 
     errors = list(state.get("errors", []))
-    if response and not validated:
+    if (
+        response
+        and not validated
+        and state.get("task_status") != "insufficient_evidence"
+    ):
         response = None
         errors.append("Response blocked: no citation matched retrieved evidence.")
     return {
@@ -87,12 +94,13 @@ def evidence_validation_node(state: ResearchState) -> dict[str, object]:
 
 
 def response_generation_node(state: ResearchState) -> dict[str, object]:
-    """Finalize an already grounded workflow response and append it to history."""
+    """Append an already grounded response or an insufficiency notice to history."""
     response = state.get("generated_response")
     if not response:
         return {"task_status": state.get("task_status", "incomplete")}
     history_update = [AIMessage(content=response)]
+    status = state.get("task_status", "completed")
     return {
         "conversation_history": history_update,
-        "task_status": "completed",
+        "task_status": status if status == "insufficient_evidence" else "completed",
     }
